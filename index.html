@@ -301,6 +301,48 @@
     .toggle-mode-label.test { color: #ff9800; }
     .toggle-mode-label.live { color: #0070D2; }
 
+    .field-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 10px;
+    }
+    .field-grid .full { grid-column: 1 / -1; }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+    .field label {
+      font-size: 11px;
+      font-weight: 600;
+      color: #666;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .field select, .field input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 6px 8px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      font-size: 13px;
+      background: white;
+      font-family: inherit;
+    }
+    .field input:focus, .field select:focus { outline: none; border-color: #0176D3; }
+    .field-hint { font-size: 11px; color: #999; }
+    .advanced-toggle {
+      font-size: 12px;
+      color: #0176D3;
+      cursor: pointer;
+      background: none;
+      border: none;
+      padding: 0;
+      text-align: left;
+      font-family: inherit;
+    }
+
     .send-to-row {
       display: flex;
       align-items: center;
@@ -724,46 +766,55 @@
         <span class="card-badge scheduled">On demand</span>
       </div>
       <h2>ATB Builder</h2>
-      <p>Fills the ATB cost table from the 5-qtr PR: one line per OU per quarter, with flight dates, business owners, deliverables and fee type. Adds rows if needed. Test = preview in Slack only. Live = writes to the sheet.</p>
+      <p>Fills the ATB cost table from the 5-qtr PR, one line per OU per quarter. Test previews in Slack; Live writes to the sheet.</p>
       <div class="card-meta">
-        <span>📋 5-qtr PR → ATB Template</span>
+        <span>📋 5-qtr PR → ATB</span>
         <span id="atb-destination">💬 Asin Zahir (DM)</span>
       </div>
 
-      <div class="toggle-row" style="gap: 8px;">
-        <span class="toggle-label">Region:</span>
-        <select id="atb-region" onchange="updateAtbButton()" style="padding: 4px 8px; border: 1px solid #ccc; border-radius: 6px; font-size: 13px; background: white;">
-          <option value="Core Cloud Search">Core Cloud Search</option>
-          <option value="Cloud Priorities">Cloud Priorities</option>
-          <option value="AMER Field">AMER Field</option>
-          <option value="EMEA Field" selected>EMEA Field</option>
-          <option value="APAC Field">APAC Field</option>
-          <option value="LATAM Field">LATAM Field</option>
-          <option value="Global OU Field">Global OU Field</option>
-        </select>
-        <span class="toggle-label">FY:</span>
-        <select id="atb-fy" onchange="updateAtbButton()" style="padding: 4px 8px; border: 1px solid #ccc; border-radius: 6px; font-size: 13px; background: white;">
-          <option value="FY28" selected>FY28</option>
-          <option value="FY29">FY29</option>
-        </select>
-        <span class="toggle-label">Quarter:</span>
-        <select id="atb-quarter" onchange="updateAtbButton()" style="padding: 4px 8px; border: 1px solid #ccc; border-radius: 6px; font-size: 13px; background: white;">
-          <option value="ALL" selected>All 5 quarters</option>
-          <option value="Q1">Q1</option>
-          <option value="Q2">Q2</option>
-          <option value="Q3">Q3</option>
-          <option value="Q4">Q4</option>
-          <option value="Q5">Q5 (next FY Q1)</option>
-        </select>
-      </div>
-
-      <div class="send-to-row">
-        <span class="toggle-label">ATB sheet:</span>
-        <input id="atb-sheet" type="text" placeholder="Paste ATB Google Sheet link" oninput="updateAtbButton()" style="flex:1; padding: 4px 8px; border: 1px solid #ccc; border-radius: 6px; font-size: 13px;">
-      </div>
-      <div class="send-to-row">
-        <span class="toggle-label">PR sheet:</span>
-        <input id="atb-pr-sheet" type="text" placeholder="Blank = FY28 5-qtr PR sheet" style="flex:1; padding: 4px 8px; border: 1px solid #ccc; border-radius: 6px; font-size: 13px;">
+      <div class="field-grid">
+        <div class="field">
+          <label for="atb-region">Region</label>
+          <select id="atb-region" onchange="updateAtbButton()">
+            <option value="Core Cloud Search">Core Cloud Search</option>
+            <option value="Cloud Priorities">Cloud Priorities</option>
+            <option value="AMER Field">AMER Field</option>
+            <option value="EMEA Field" selected>EMEA Field</option>
+            <option value="APAC Field">APAC Field</option>
+            <option value="LATAM Field">LATAM Field</option>
+            <option value="Global OU Field">Global OU Field</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="atb-fy">Fiscal Year</label>
+          <select id="atb-fy" onchange="updateAtbButton()">
+            <option value="FY28" selected>FY28</option>
+            <option value="FY29">FY29</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="atb-quarter">Quarter</label>
+          <select id="atb-quarter" onchange="updateAtbButton()">
+            <option value="ALL" selected>All 5</option>
+            <option value="Q1">Q1</option>
+            <option value="Q2">Q2</option>
+            <option value="Q3">Q3</option>
+            <option value="Q4">Q4</option>
+            <option value="Q5">Q5</option>
+          </select>
+        </div>
+        <div class="field full">
+          <label for="atb-sheet">ATB Sheet</label>
+          <input id="atb-sheet" type="text" placeholder="Paste the ATB Google Sheet link" oninput="updateAtbButton()">
+        </div>
+        <div class="field full" id="atb-pr-wrap" style="display:none;">
+          <label for="atb-pr-sheet">PR Sheet</label>
+          <input id="atb-pr-sheet" type="text" placeholder="Paste a different 5-qtr PR sheet link">
+          <span class="field-hint">Leave blank to use the FY28 5-qtr PR sheet</span>
+        </div>
+        <div class="full">
+          <button type="button" class="advanced-toggle" id="atb-pr-toggle" onclick="toggleAtbPr()">+ Use a different PR sheet</button>
+        </div>
       </div>
 
       <div class="send-to-row">
@@ -1232,6 +1283,14 @@
     const lbl = document.getElementById("atb-test-label");
     lbl.textContent = isTest ? "Test" : "Live";
     lbl.className   = isTest ? "test-toggle-label test" : "test-toggle-label live";
+  }
+
+  function toggleAtbPr() {
+    const wrap = document.getElementById("atb-pr-wrap");
+    const open = wrap.style.display === "none";
+    wrap.style.display = open ? "flex" : "none";
+    document.getElementById("atb-pr-toggle").textContent = open ? "− Use the default PR sheet" : "+ Use a different PR sheet";
+    if (!open) document.getElementById("atb-pr-sheet").value = "";
   }
 
   function runAtb() {
