@@ -128,6 +128,24 @@ A single-page HTML/CSS/JS dashboard that lets the team trigger workflows manuall
 
 ---
 
+## MF ownership by bucket — FY28 (confirmed 30 Nov 2026)
+
+FY27 ownership stays as-is in existing workflows (UMP Lock, Strat vs Exec) until FY27 runs are finished. Switch to this table for FY28.
+
+| Bucket | FY28 MF Owner |
+|--------|---------------|
+| Core Cloud Search | Asher Oosterbaan |
+| Cloud Priorities | Asher Oosterbaan |
+| AMER Field Priorities | Rachel La |
+| EMEA Field Priorities | Asin Zahir |
+| APAC Field Priorities | Rachel La |
+| LATAM Field Priorities | Arslan Farooq |
+| Global OUs Field Priorities | Rachel La |
+
+Used by `atb_builder.py` (`MF_OWNER_FY28`).
+
+---
+
 ## iPro POC Slack IDs (UMP Lock CC line)
 
 | Bucket | Slack ID(s) |
@@ -159,10 +177,23 @@ Every UMP Lock message CC line also always includes: Andrea Li (`U039M2ZENLE`), 
 
 ## Slack Bot approval status
 
-- Bot posts to internal MF Slack channels — approved and working
-- **Phase 2 (posting to 8 ML Slack Connect external channels) is blocked** — requires IT approval via #slack-app-approvals
-- Pre-requisites: sandbox testing, video walkthrough, code-level channel restriction confirmed
-- Tracked in memory: `project_slack_bot_approval.md`
+- Internal bot (GitHub Actions) — approved and working
+- **External bot (Heroku) — pending final EntSec sign-off**
+
+### External bot approval progress (as of Nov 2026)
+- Submitted via #slack-app-approvals — LMO Jisaki is the reviewer
+- All technical requirements met: fail-closed allowlist (9 channels), Heroku Private Space (det-media-finance-prod-space), secrets in Heroku Config Vars
+- Ethics approved, Legal confirmed no approval needed (no LLM element)
+- TPSA-7800 referenced for NDA/DPA coverage with iProspect/Dentsu
+- SOX confirmed not applicable
+- **Outstanding from Lmo (last message):** verify TPSA-7800 NDA/DPA on record, then pass to EntSec for final sign-off
+- **Committed by Asin:** rotate bot token + GCP service account key at cutover, 90-day rotation schedule (owner: Asin), retire internal bot within 2 weeks of external bot going live
+
+### External bot production details
+- Heroku app: `mf-bot-media-finance-prod-d0e921ce6128.herokuapp.com`
+- Heroku space: `det-media-finance-prod-space`
+- Secrets: bot token + Google credentials in Heroku Config Vars (prod)
+- Approved channels (9): C0721HF08ES, C09BHTMPG1J, C09BHTN4K7E, C09AWF3BD0T, C09BFT2HNCW, C095L26C3GF, C09D76FDW6B, C09THMZ4FEF, C08NCK7F5HD
 
 ---
 

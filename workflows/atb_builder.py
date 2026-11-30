@@ -79,7 +79,16 @@ REGIONS = {
     ],
 }
 
-DELIVERABLES = "Paid Media; Content Syndication, Paid Social, Display, TPE"
+# FY28 Media Finance owner per region (FY27 ownership lives in the other workflows, unchanged)
+MF_OWNER_FY28 = {
+    "AMER Field":      ("Rachel La",     "U06D4UX21U7"),
+    "EMEA Field":      ("Asin Zahir",    "U07628FGAN9"),
+    "APAC Field":      ("Rachel La",     "U06D4UX21U7"),
+    "LATAM Field":     ("Arslan Farooq", "U074S9XEE6L"),
+    "Global OU Field": ("Rachel La",     "U06D4UX21U7"),
+}
+
+DELIVERABLES ="Paid Media; Content Syndication, Paid Social, Display, TPE"
 FEE_TYPE     = "Media + Tech"
 RESTRICTED   = "N/A"
 
@@ -179,6 +188,9 @@ def build_blocks(rows, sheet_id, written):
     if WORKFLOW_MODE == "test":
         header += "\n🧪 _TEST RUN: preview only, the ATB sheet has NOT been changed_"
     blocks = [section(header)]
+    owner = MF_OWNER_FY28.get(REGION) if FISCAL_YEAR == "FY28" else None
+    if owner:
+        blocks.append(section(f"MF Owner: <@{owner[1]}>"))
 
     start, end = rows[0]["start"], rows[0]["end"]
     col_ou = max(max(len(r["ou"]) for r in rows), len("OU"))
