@@ -724,7 +724,7 @@
         <span class="card-badge scheduled">On demand</span>
       </div>
       <h2>ATB Builder</h2>
-      <p>Fills rows 17-26 of an ATB Template with OU totals (5-qtr Total PR), flight dates, business owners, deliverables and fee type. Test = preview in Slack only. Live = writes to the sheet.</p>
+      <p>Fills the ATB cost table from the 5-qtr PR: one line per OU per quarter, with flight dates, business owners, deliverables and fee type. Adds rows if needed. Test = preview in Slack only. Live = writes to the sheet.</p>
       <div class="card-meta">
         <span>📋 5-qtr PR → ATB Template</span>
         <span id="atb-destination">💬 Asin Zahir (DM)</span>
@@ -733,6 +733,8 @@
       <div class="toggle-row" style="gap: 8px;">
         <span class="toggle-label">Region:</span>
         <select id="atb-region" onchange="updateAtbButton()" style="padding: 4px 8px; border: 1px solid #ccc; border-radius: 6px; font-size: 13px; background: white;">
+          <option value="Core Cloud Search">Core Cloud Search</option>
+          <option value="Cloud Priorities">Cloud Priorities</option>
           <option value="AMER Field">AMER Field</option>
           <option value="EMEA Field" selected>EMEA Field</option>
           <option value="APAC Field">APAC Field</option>
@@ -743,6 +745,15 @@
         <select id="atb-fy" onchange="updateAtbButton()" style="padding: 4px 8px; border: 1px solid #ccc; border-radius: 6px; font-size: 13px; background: white;">
           <option value="FY28" selected>FY28</option>
           <option value="FY29">FY29</option>
+        </select>
+        <span class="toggle-label">Quarter:</span>
+        <select id="atb-quarter" onchange="updateAtbButton()" style="padding: 4px 8px; border: 1px solid #ccc; border-radius: 6px; font-size: 13px; background: white;">
+          <option value="ALL" selected>All 5 quarters</option>
+          <option value="Q1">Q1</option>
+          <option value="Q2">Q2</option>
+          <option value="Q3">Q3</option>
+          <option value="Q4">Q4</option>
+          <option value="Q5">Q5 (next FY Q1)</option>
         </select>
       </div>
 
@@ -1211,8 +1222,10 @@
     const val    = document.getElementById("atb-send-to").value;
     const region = document.getElementById("atb-region").value;
     const fy     = document.getElementById("atb-fy").value;
+    const q      = document.getElementById("atb-quarter").value;
+    const qLabel = q === "ALL" ? "" : ` ${q}`;
     const btn    = document.getElementById("btn-atb");
-    btn.innerHTML = isTest ? `▶ Preview — ${region} ${fy}` : `▶ Write to ATB — ${region} ${fy}`;
+    btn.innerHTML = isTest ? `▶ Preview — ${region} ${fy}${qLabel}` : `▶ Write to ATB — ${region} ${fy}${qLabel}`;
     btn.className = isTest ? "btn-run test-mode" : "btn-run";
     document.getElementById("atb-destination").textContent =
       isChannel(val) ? "💬 #media-finance-team-channel" : `💬 ${sendToLabel(val)}`;
@@ -1227,13 +1240,14 @@
     const isTest  = document.getElementById("atb-test-mode").checked;
     const region  = document.getElementById("atb-region").value;
     const fy      = document.getElementById("atb-fy").value;
-    if (!isTest && !confirm(`This will overwrite rows 17-26 of the ATB sheet with ${region} ${fy} figures. Continue?`)) return;
+    const quarter = document.getElementById("atb-quarter").value;
+    if (!isTest && !confirm(`This will overwrite the ATB cost table (from row 17) with ${region} ${fy} ${quarter} figures. Continue?`)) return;
     const sendTo  = document.getElementById("atb-send-to").value;
     const btn     = document.getElementById("btn-atb");
     btn.dataset.baseClass = isTest ? "btn-run test-mode" : "btn-run";
     btn.dataset.baseLabel = btn.innerHTML;
-    dispatchWorkflow("atb-builder", "btn-atb", `ATB Builder ${region} ${fy} (${isTest ? "preview" : "write"})`, {
-      send_to: sendTo, mode: isTest ? "test" : "live", region, fiscal_year: fy,
+    dispatchWorkflow("atb-builder", "btn-atb", `ATB Builder ${region} ${fy} ${quarter} (${isTest ? "preview" : "write"})`, {
+      send_to: sendTo, mode: isTest ? "test" : "live", region, fiscal_year: fy, quarter,
       atb_sheet: atbSheet, pr_sheet: document.getElementById("atb-pr-sheet").value.trim(),
       workspace: "production",
     });
