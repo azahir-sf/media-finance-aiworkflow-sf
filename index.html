@@ -717,6 +717,71 @@
       </div>
     </div>
 
+    <!-- ATB Builder -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-icon">📝</div>
+        <span class="card-badge scheduled">On demand</span>
+      </div>
+      <h2>ATB Builder</h2>
+      <p>Fills rows 17-26 of an ATB Template with OU totals (5-qtr Total PR), flight dates, business owners, deliverables and fee type. Test = preview in Slack only. Live = writes to the sheet.</p>
+      <div class="card-meta">
+        <span>📋 5-qtr PR → ATB Template</span>
+        <span id="atb-destination">💬 Asin Zahir (DM)</span>
+      </div>
+
+      <div class="toggle-row" style="gap: 8px;">
+        <span class="toggle-label">Region:</span>
+        <select id="atb-region" onchange="updateAtbButton()" style="padding: 4px 8px; border: 1px solid #ccc; border-radius: 6px; font-size: 13px; background: white;">
+          <option value="AMER Field">AMER Field</option>
+          <option value="EMEA Field" selected>EMEA Field</option>
+          <option value="APAC Field">APAC Field</option>
+          <option value="LATAM Field">LATAM Field</option>
+          <option value="Global OU Field">Global OU Field</option>
+        </select>
+        <span class="toggle-label">FY:</span>
+        <select id="atb-fy" onchange="updateAtbButton()" style="padding: 4px 8px; border: 1px solid #ccc; border-radius: 6px; font-size: 13px; background: white;">
+          <option value="FY28" selected>FY28</option>
+          <option value="FY29">FY29</option>
+        </select>
+      </div>
+
+      <div class="send-to-row">
+        <span class="toggle-label">ATB sheet:</span>
+        <input id="atb-sheet" type="text" placeholder="Paste ATB Google Sheet link" oninput="updateAtbButton()" style="flex:1; padding: 4px 8px; border: 1px solid #ccc; border-radius: 6px; font-size: 13px;">
+      </div>
+      <div class="send-to-row">
+        <span class="toggle-label">PR sheet:</span>
+        <input id="atb-pr-sheet" type="text" placeholder="Blank = FY28 5-qtr PR sheet" style="flex:1; padding: 4px 8px; border: 1px solid #ccc; border-radius: 6px; font-size: 13px;">
+      </div>
+
+      <div class="send-to-row">
+        <span class="toggle-label">Send to:</span>
+        <select id="atb-send-to" onchange="updateAtbButton()">
+          <option value="C0BPQEHNGUV">🧪 #mf-testing-ai-workflow</option>
+          <option value="CHANNEL">📢 #media-finance-team-channel</option>
+          <option value="U07628FGAN9" selected>👤 Asin Zahir (DM)</option>
+          <option value="D075ZC50RP1">👤 Andrea Li (DM)</option>
+          <option value="U06D4UX21U7">👤 Rachel La (DM)</option>
+          <option value="U072E5U4P6V">👤 Asher Oosterbaan (DM)</option>
+          <option value="U074S9XEE6L">👤 Arslan Farooq (DM)</option>
+        </select>
+        <div class="test-toggle-wrap">
+          <label class="toggle-switch" title="Test = preview only. Live = writes to the ATB sheet">
+            <input type="checkbox" id="atb-test-mode" checked onchange="updateAtbButton()">
+            <span class="toggle-slider"></span>
+          </label>
+          <span class="test-toggle-label test" id="atb-test-label">Test</span>
+        </div>
+      </div>
+
+      <div class="card-actions">
+        <button class="btn-run test-mode" id="btn-atb" onclick="runAtb()">
+          ▶ Preview — EMEA Field FY28
+        </button>
+      </div>
+    </div>
+
     <!-- PR/CO Status Tracking -->
     <div class="card" style="opacity: 0.45; pointer-events: none;">
       <div class="card-header">
@@ -1141,6 +1206,39 @@
     dispatchWorkflow("strat-ex-recon", "btn-stratex", `Strat vs Exec Recon ${quarter} → ${label}`, { send_to: sendTo, mode, quarter, workspace });
   }
 
+  function updateAtbButton() {
+    const isTest = document.getElementById("atb-test-mode").checked;
+    const val    = document.getElementById("atb-send-to").value;
+    const region = document.getElementById("atb-region").value;
+    const fy     = document.getElementById("atb-fy").value;
+    const btn    = document.getElementById("btn-atb");
+    btn.innerHTML = isTest ? `▶ Preview — ${region} ${fy}` : `▶ Write to ATB — ${region} ${fy}`;
+    btn.className = isTest ? "btn-run test-mode" : "btn-run";
+    document.getElementById("atb-destination").textContent =
+      isChannel(val) ? "💬 #media-finance-team-channel" : `💬 ${sendToLabel(val)}`;
+    const lbl = document.getElementById("atb-test-label");
+    lbl.textContent = isTest ? "Test" : "Live";
+    lbl.className   = isTest ? "test-toggle-label test" : "test-toggle-label live";
+  }
+
+  function runAtb() {
+    const atbSheet = document.getElementById("atb-sheet").value.trim();
+    if (!atbSheet) { alert("Paste the ATB Google Sheet link first."); return; }
+    const isTest  = document.getElementById("atb-test-mode").checked;
+    const region  = document.getElementById("atb-region").value;
+    const fy      = document.getElementById("atb-fy").value;
+    if (!isTest && !confirm(`This will overwrite rows 17-26 of the ATB sheet with ${region} ${fy} figures. Continue?`)) return;
+    const sendTo  = document.getElementById("atb-send-to").value;
+    const btn     = document.getElementById("btn-atb");
+    btn.dataset.baseClass = isTest ? "btn-run test-mode" : "btn-run";
+    btn.dataset.baseLabel = btn.innerHTML;
+    dispatchWorkflow("atb-builder", "btn-atb", `ATB Builder ${region} ${fy} (${isTest ? "preview" : "write"})`, {
+      send_to: sendTo, mode: isTest ? "test" : "live", region, fiscal_year: fy,
+      atb_sheet: atbSheet, pr_sheet: document.getElementById("atb-pr-sheet").value.trim(),
+      workspace: "production",
+    });
+  }
+
   // ── Init ──────────────────────────────────────────────────────────────────
 
   updateTokenStatus();
@@ -1150,6 +1248,7 @@
   updateUmpButton();
   updateIproButton();
   updateStratExButton();
+  updateAtbButton();
   document.getElementById("bt-next-run").textContent = nextScheduledRun();
   fetchLastRun();
 </script>

@@ -1,0 +1,61 @@
+name: ATB Builder
+
+on:
+  workflow_dispatch:
+    inputs:
+      send_to:
+        description: "Slack user ID or channel ID to send the summary to"
+        required: false
+        default: "U07628FGAN9"
+      mode:
+        description: "test (preview only) or live (writes to the ATB sheet)"
+        required: false
+        default: "test"
+      region:
+        description: "AMER Field, EMEA Field, APAC Field, LATAM Field, Global OU Field"
+        required: false
+        default: "EMEA Field"
+      atb_sheet:
+        description: "Link or ID of the ATB Template Google Sheet to fill"
+        required: true
+      fiscal_year:
+        description: "Fiscal year of the 5-qtr PR (e.g. FY28)"
+        required: false
+        default: "FY28"
+      pr_sheet:
+        description: "Link or ID of the 5-qtr PR sheet (blank = FY28 default)"
+        required: false
+        default: ""
+      workspace:
+        description: "production or sandbox"
+        required: false
+        default: "production"
+
+jobs:
+  run-atb-builder:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install google-api-python-client google-auth slack-sdk
+
+      - name: Run ATB Builder
+        env:
+          SLACK_BOT_TOKEN:    ${{ (inputs.workspace == 'sandbox' || inputs.send_to == 'C0BUK5NBC11') && secrets.SLACK_BOT_TOKEN_SANDBOX || secrets.SLACK_BOT_TOKEN }}
+          GOOGLE_CREDENTIALS: ${{ secrets.GOOGLE_CREDENTIALS_APPDEV }}
+          SLACK_CHANNEL_ID:   ${{ secrets.SLACK_CHANNEL_ID }}
+          WORKFLOW_MODE:      ${{ inputs.mode || 'test' }}
+          SEND_TO:            ${{ inputs.send_to || 'U07628FGAN9' }}
+          REGION:             ${{ inputs.region }}
+          ATB_SHEET:          ${{ inputs.atb_sheet }}
+          FISCAL_YEAR:        ${{ inputs.fiscal_year }}
+          PR_SHEET:           ${{ inputs.pr_sheet }}
+        run: python workflows/atb_builder.py
