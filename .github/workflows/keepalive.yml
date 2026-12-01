@@ -2,7 +2,7 @@ name: Keepalive
 
 on:
   schedule:
-    - cron: "0 6 * * *"   # every day at 6am UTC
+    - cron: "17 6 * * *"   # every day 6:17am UTC (off the hour = less GitHub delay)
 
 jobs:
   keepalive:

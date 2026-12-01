@@ -16,25 +16,51 @@ on:
         required: false
         default: "production"
   schedule:
-    - cron: "0 10 * * 3"   # every Wednesday 10am UTC — runs 3-5hrs late on GitHub, arrives ~2-3pm
+    # Off the hour (:17) with a backup try every hour 10am-3pm UTC on Wednesday.
+    # The guard below makes sure only the first one that gets through actually posts.
+    - cron: "17 10-15 * * 3"
+
+# Runs that post to the team channel are tagged [team] so the guard can spot them
+run-name: ${{ (github.event_name == 'schedule' || inputs.send_to == 'CHANNEL') && 'iProspect Finance Sync Reminder [team]' || 'iProspect Finance Sync Reminder' }}
+
+permissions:
+  contents: read
+  actions: read
 
 jobs:
   run-ipro-reminder:
     runs-on: ubuntu-latest
 
     steps:
+      - name: Skip if already sent to the team today
+        id: guard
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          today=$(date -u +%Y-%m-%d)
+          sent=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ipro-sync-reminder.yml \
+                   --created "$today" --status success --limit 50 --json databaseId,displayTitle \
+                   --jq "[.[] | select(.databaseId != ${GITHUB_RUN_ID}) | select(.displayTitle | contains(\"[team]\"))] | length")
+          echo "Team reminders already sent today: $sent"
+          if [ "$sent" -gt 0 ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; fi
+
       - name: Checkout repo
+        if: steps.guard.outputs.skip != 'true'
         uses: actions/checkout@v4
 
       - name: Set up Python
+        if: steps.guard.outputs.skip != 'true'
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
 
       - name: Install dependencies
+        if: steps.guard.outputs.skip != 'true'
         run: pip install slack-sdk
 
       - name: Run iProspect Sync Reminder
+        if: steps.guard.outputs.skip != 'true'
         env:
           SLACK_BOT_TOKEN:    ${{ github.event.inputs.workspace == 'sandbox' && secrets.SLACK_BOT_TOKEN_SANDBOX || secrets.SLACK_BOT_TOKEN }}
           SLACK_CHANNEL_ID:   ${{ secrets.SLACK_CHANNEL_ID }}
