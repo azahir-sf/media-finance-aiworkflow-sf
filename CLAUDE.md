@@ -37,7 +37,7 @@ workflows/
 - Filters pending TRX submissions from Internal and External Transfer tabs
 - Groups by MF owner, shows actionable vs. awaiting sign-off rows
 - Posts formatted Slack Block Kit message
-- **Schedule:** Tuesday & Thursday at 8am UTC (auto via GitHub Actions)
+- **Schedule:** Tuesday & Thursday, tries every hour at :17 from 5am-12pm UTC. A guard step skips if a `[team]` run already succeeded that day, so only one post goes out. (GitHub delays/drops on-the-hour crons — don't revert to a single `0 5` slot.) Same pattern on the iPro reminder (Wed 10am-3pm UTC).
 - **Current quarter:** Q4 — tabs read: `FY27Q4 Internal Transfers` and `FY27Q4 External Transfers`
 - **Quarter control:** Set via `QUARTER` input in yml (default Q4). Update default when quarter changes.
 - When 0 actionable rows, posts a single "all caught up" line with excluded row count (listing all rows caused `invalid_blocks` error — do not revert this)

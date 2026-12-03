@@ -19,14 +19,23 @@ on:
         description: "production or sandbox"
         required: false
         default: "production"
+      scheduler:
+        description: "yes = started by the Mac scheduler (applies the same guard as GitHub's timer)"
+        required: false
+        default: "no"
   schedule:
-    # GitHub delays (or drops) scheduled runs, worst on the hour. So: off the hour (:17),
-    # and a backup try every hour 5am-12pm UTC on Tue & Thu. The guard below makes sure
-    # only the first one that gets through actually posts.
+    # Backup only. The main trigger is the Mac scheduler (scheduler/ folder), because
+    # GitHub delays or drops scheduled runs. Off the hour (:17), every hour 5am-12pm UTC
+    # Tue & Thu. The guard below makes sure only one post goes out, on the right day.
     - cron: "17 5-12 * * 2,4"
 
 # Runs that post to the team channel are tagged [team] so the guard can spot them
 run-name: ${{ (github.event_name == 'schedule' || inputs.send_to == 'CHANNEL') && 'Budget Transfer Digest [team]' || 'Budget Transfer Digest' }}
+
+# One team post at a time, so two triggers arriving together can't both slip past the guard
+concurrency:
+  group: budget-transfer-${{ (github.event_name == 'schedule' || inputs.send_to == 'CHANNEL') && 'team' || github.run_id }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -37,12 +46,17 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Skip if already sent to the team today
+      - name: Skip if wrong day or already sent to the team today
         id: guard
-        if: github.event_name == 'schedule'
+        if: github.event_name == 'schedule' || inputs.scheduler == 'yes'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          dow=$(date -u +%u)   # 1=Mon ... 7=Sun
+          if [ "$dow" != "2" ] && [ "$dow" != "4" ]; then
+            echo "Not Tuesday or Thursday (GitHub ran this late). Skipping."
+            echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
           today=$(date -u +%Y-%m-%d)
           sent=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow budget-transfer.yml \
                    --created "$today" --status success --limit 50 --json databaseId,displayTitle \

@@ -15,13 +15,23 @@ on:
         description: "production or sandbox"
         required: false
         default: "production"
+      scheduler:
+        description: "yes = started by the Mac scheduler (applies the same guard as GitHub's timer)"
+        required: false
+        default: "no"
   schedule:
-    # Off the hour (:17) with a backup try every hour 10am-3pm UTC on Wednesday.
-    # The guard below makes sure only the first one that gets through actually posts.
+    # Backup only. The main trigger is the Mac scheduler (scheduler/ folder), because
+    # GitHub delays or drops scheduled runs. Off the hour (:17), every hour 10am-3pm UTC
+    # Wednesday. The guard below makes sure only one post goes out, on the right day.
     - cron: "17 10-15 * * 3"
 
 # Runs that post to the team channel are tagged [team] so the guard can spot them
 run-name: ${{ (github.event_name == 'schedule' || inputs.send_to == 'CHANNEL') && 'iProspect Finance Sync Reminder [team]' || 'iProspect Finance Sync Reminder' }}
+
+# One team post at a time, so two triggers arriving together can't both slip past the guard
+concurrency:
+  group: ipro-reminder-${{ (github.event_name == 'schedule' || inputs.send_to == 'CHANNEL') && 'team' || github.run_id }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -32,12 +42,17 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Skip if already sent to the team today
+      - name: Skip if wrong day or already sent to the team today
         id: guard
-        if: github.event_name == 'schedule'
+        if: github.event_name == 'schedule' || inputs.scheduler == 'yes'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          dow=$(date -u +%u)   # 1=Mon ... 7=Sun
+          if [ "$dow" != "3" ]; then
+            echo "Not Wednesday (GitHub ran this late). Skipping."
+            echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
           today=$(date -u +%Y-%m-%d)
           sent=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ipro-sync-reminder.yml \
                    --created "$today" --status success --limit 50 --json databaseId,displayTitle \
