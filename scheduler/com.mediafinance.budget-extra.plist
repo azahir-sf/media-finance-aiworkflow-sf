@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- One-off extra Budget Transfer digest on Wed 9 Dec 2026 (before the Q4 template lock).
+       The date check in trigger.sh makes it do nothing on any other Wednesday. -->
+  <key>Label</key><string>com.mediafinance.budget-extra</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>/Users/azahir/claude/media-finance-aiworkflow-sf/scheduler/trigger.sh</string>
+    <string>budget-once</string>
+    <string>2026-12-09</string>
+  </array>
+  <key>StartCalendarInterval</key>
+  <array>
+    <dict><key>Weekday</key><integer>3</integer><key>Hour</key><integer>8</integer><key>Minute</key><integer>30</integer></dict>
+    <dict><key>Weekday</key><integer>3</integer><key>Hour</key><integer>10</integer><key>Minute</key><integer>30</integer></dict>
+    <dict><key>Weekday</key><integer>3</integer><key>Hour</key><integer>12</integer><key>Minute</key><integer>30</integer></dict>
+  </array>
+  <key>StandardErrorPath</key><string>/Users/azahir/Library/Logs/media-finance-scheduler.err</string>
+</dict>
+</plist>

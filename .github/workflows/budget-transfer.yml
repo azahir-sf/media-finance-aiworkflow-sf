@@ -23,6 +23,10 @@ on:
         description: "yes = started by the Mac scheduler (applies the same guard as GitHub's timer)"
         required: false
         default: "no"
+      any_day:
+        description: "yes = extra one-off run, allowed on any day (still only posts once per day)"
+        required: false
+        default: "no"
   schedule:
     # Backup only. The main trigger is the Mac scheduler (scheduler/ folder), because
     # GitHub delays or drops scheduled runs. Off the hour (:17), every hour 5am-12pm UTC
@@ -51,9 +55,10 @@ jobs:
         if: github.event_name == 'schedule' || inputs.scheduler == 'yes'
         env:
           GH_TOKEN: ${{ github.token }}
+          ANY_DAY: ${{ inputs.any_day }}
         run: |
           dow=$(date -u +%u)   # 1=Mon ... 7=Sun
-          if [ "$dow" != "2" ] && [ "$dow" != "4" ]; then
+          if [ "$ANY_DAY" != "yes" ] && [ "$dow" != "2" ] && [ "$dow" != "4" ]; then
             echo "Not Tuesday or Thursday (GitHub ran this late). Skipping."
             echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
           fi

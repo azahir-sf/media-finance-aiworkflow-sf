@@ -20,6 +20,12 @@ case "${1:-}" in
     WF="budget-transfer.yml"
     ARGS=(-f send_to=CHANNEL -f mode=live -f quarter=Q4 -f workspace=production -f scheduler=yes)
     ;;
+  budget-once)
+    # Extra one-off digest on a specific date: trigger.sh budget-once YYYY-MM-DD
+    [[ "$(date +%Y-%m-%d)" == "${2:-}" ]] || { log budget-once "Not ${2:-?}, skipping"; exit 0; }
+    WF="budget-transfer.yml"
+    ARGS=(-f send_to=CHANNEL -f mode=live -f quarter=Q4 -f workspace=production -f scheduler=yes -f any_day=yes)
+    ;;
   ipro)
     [[ "$DOW" == "3" ]] || { log ipro "Not Wed, skipping"; exit 0; }
     WF="ipro-sync-reminder.yml"
