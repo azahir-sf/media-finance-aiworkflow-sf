@@ -190,7 +190,10 @@ def filter_rows(rows, transfer_type):
             safe(row, COL_TO_BUCKET),
             safe(row, COL_USD_AMOUNT),
         ]):
-            excluded.append(f"{unique_id} — incomplete row (missing required fields)")
+            gaps = [n for n, c in [("From BL code", COL_FROM_BL_CODE), ("From BL name", COL_FROM_BL_NAME),
+                                   ("To OU", COL_TO_OU), ("To Bucket", COL_TO_BUCKET), ("USD amount", COL_USD_AMOUNT)]
+                    if not safe(row, c)]
+            excluded.append(f"{unique_id} — incomplete row (missing: {', '.join(gaps)})")
             continue
         if to_float(safe(row, COL_USD_AMOUNT)) == 0.0:
             excluded.append(f"{unique_id} — $0.00 amount, skipped")
@@ -329,6 +332,22 @@ def awaiting_rows(rows, transfer_type):
 
     return "```" + "\n".join(lines) + "```"
 
+def excluded_blocks(excluded):
+    """Test runs only: list every row that was left out and why, so MF can spot wrongly skipped rows.
+    Kept out of live team posts, and out of the GitHub log (repo is public)."""
+    if WORKFLOW_MODE != "test" or not excluded:
+        return []
+    out = [divider(), section(f":mag: *Rows left out ({len(excluded)})* _(test runs only)_")]
+    chunk = ""
+    for line in excluded:
+        if len(chunk) + len(line) > 2800:          # Slack limit is 3000 chars per block
+            out.append(section("```" + chunk + "```"))
+            chunk = ""
+        chunk += line + "\n"
+    if chunk:
+        out.append(section("```" + chunk + "```"))
+    return out[:45]                                # stay under Slack's 50-block limit
+
 def build_blocks(actionable, awaiting, excluded, quarter):
     today = date.today().strftime("%A, %d %B %Y")
     blocks = []
@@ -339,36 +358,44 @@ def build_blocks(actionable, awaiting, excluded, quarter):
         header_text += f"\n{mode_label}"
     blocks.append(section(header_text))
 
-    if not actionable:
+    if not actionable and not awaiting:
         excl_note = f" ({len(excluded)} rows excluded: already submitted, incomplete, or blocked)" if excluded else ""
         blocks.append(section(f":white_check_mark: *No actionable transfers today. All caught up!*{excl_note}"))
+        blocks.extend(excluded_blocks(excluded))
         return blocks
-    blocks.append(section(
-        f"Hi team! The following {quarter} transfers are pending BudgetForce submission. "
-        f"Please submit your TRX today :white_check_mark:"
-    ))
-    blocks.append(divider())
-
-    by_owner = {}
-    for row in actionable:
-        by_owner.setdefault(row["owner"] or "Unassigned", []).append(row)
-
-    grand_total = 0.0
-
-    for owner, rows in sorted(by_owner.items()):
-        subtotal = sum(to_float(r["amount"]) for r in rows)
-        grand_total += subtotal
-        blocks.append(section(f"*{mention(owner)}*"))
-        blocks.append(section(table_rows(rows)))
+    if not actionable:
+        # Nothing ready to submit, but still show what is waiting on sign-off (used to be hidden)
         blocks.append(section(
-            f"*Subtotal: ${subtotal:,.2f}* _({len(rows)} transfer{'s' if len(rows) > 1 else ''})_"
+            f":white_check_mark: *No {quarter} transfers are ready for BudgetForce submission yet.* "
+            f"The transfers below are pending ML Strategist sign-off."
+        ))
+    else:
+        blocks.append(section(
+            f"Hi team! The following {quarter} transfers are pending BudgetForce submission. "
+            f"Please submit your TRX today :white_check_mark:"
         ))
         blocks.append(divider())
 
-    blocks.append(section(
-        f":moneybag: *Total pending: ${grand_total:,.2f}* across "
-        f"{len(actionable)} transfer{'s' if len(actionable) != 1 else ''}"
-    ))
+        by_owner = {}
+        for row in actionable:
+            by_owner.setdefault(row["owner"] or "Unassigned", []).append(row)
+
+        grand_total = 0.0
+
+        for owner, rows in sorted(by_owner.items()):
+            subtotal = sum(to_float(r["amount"]) for r in rows)
+            grand_total += subtotal
+            blocks.append(section(f"*{mention(owner)}*"))
+            blocks.append(section(table_rows(rows)))
+            blocks.append(section(
+                f"*Subtotal: ${subtotal:,.2f}* _({len(rows)} transfer{'s' if len(rows) > 1 else ''})_"
+            ))
+            blocks.append(divider())
+
+        blocks.append(section(
+            f":moneybag: *Total pending: ${grand_total:,.2f}* across "
+            f"{len(actionable)} transfer{'s' if len(actionable) != 1 else ''}"
+        ))
 
     awaiting_internal = [r for r in awaiting if r["tab"] == "internal"]
     awaiting_external = [r for r in awaiting if r["tab"] == "external"]
@@ -384,6 +411,7 @@ def build_blocks(actionable, awaiting, excluded, quarter):
             blocks.append(section(awaiting_rows(awaiting_external, "external")))
         blocks.append(section("_:memo: Note: some ML Strategist names above are not yet mapped to Slack IDs — tags will appear as plain text until the mapping is provided._"))
 
+    blocks.extend(excluded_blocks(excluded))
     blocks.append(divider())
     blocks.append(section(
         ":spreadsheet: *<https://docs.google.com/spreadsheets/d/1zr_aKPzHIlYhbO4V7DUR24CsQC1ICsBeMWB6dIikI1A|FY27 Paid Media Budget Transfer Template>*\n\n"
