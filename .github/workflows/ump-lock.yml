@@ -14,7 +14,7 @@ on:
       quarter:
         description: "Quarter to lock (Q2, Q3, Q4)"
         required: false
-        default: "Q3"
+        default: "Q4"
       workspace:
         description: "production or sandbox"
         required: false
@@ -43,5 +43,5 @@ jobs:
           SLACK_CHANNEL_ID:   ${{ secrets.SLACK_CHANNEL_ID }}
           WORKFLOW_MODE:      ${{ github.event.inputs.mode || 'test' }}
           SEND_TO:            ${{ github.event.inputs.send_to || 'U07628FGAN9' }}
-          QUARTER:            ${{ github.event.inputs.quarter || 'Q3' }}
+          QUARTER:            ${{ github.event.inputs.quarter || 'Q4' }}
         run: python workflows/ump_lock.py

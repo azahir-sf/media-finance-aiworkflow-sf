@@ -49,11 +49,11 @@ workflows/
 - Each draft shows 5-quarter amounts, ATB change summary, CC line with iPro POC tags
 - **Trigger:** On demand (quarterly — Q2, Q3, Q4)
 - **Quarter config:** Q2 (19 Jun / 23 Jun), Q3 (18 Sep / 22 Sep), Q4 (11 Dec / 15 Dec)
-- **Column mapping (0-indexed):**
-  - W(22)=Q1, X(23)=Q2, Y(24)=Q3, Z(25)=Q4, AA(26)=Q5
-  - AB(27)=Total ATB, AD(29)=ATB#1, AE(30)=ATB#2, AF(31)=ATB#3, AG(32)=ATB#4, AH(33)=ATB#5, AI(34)=Total Revised Cost
-  - ATB#5 shows only when column AH has a non-zero value
-- **Sheet read range:** `A1:AJ20`
+- **Column mapping:** each lock has its own column section in the sheet (June / September / December). `QUARTER_CONFIG` holds `base` (Q1 column of that section: Q2=7, Q3=23, Q4=40), `atb_issue` (issue iPro files this lock — Q4 = #6) and `prev_issue` (shown as "No change from ATB issue N" — Q4 = 5). Layout from base: Q1-Q5, NEW ATB, blank, ATB#1-#6, TOTAL REVISED, CHECK.
+  - Change summary shows ATB #1-#4 always, this lock's issue always, others only if non-zero
+  - Script stops if any row's CHECK column isn't TRUE
+- **Sheet read range:** `A1:BE20`
+- Q3 incremental POs (`Q3 Core Cloud Search` P132971, `Q3 AMER Field (AMER REG only)` P132052) added Dec 2026 — mapped in `IPRO_IDS` to their parent buckets' iPro POCs
 - **Bucket name in sheet:** `"Cloud Priorities & Global Campaigns"` (combined — not separate). This key must exist in `IPRO_IDS` and `ATB5_BUCKETS`.
 
 ### 3. iProspect Finance Sync Reminder (`ipro_sync_reminder.py`)

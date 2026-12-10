@@ -19,7 +19,7 @@ SHEET_TAB      = "UMP LOCK MESSAGE AUTOMATION_ASIN"
 SLACK_TOKEN    = os.environ["SLACK_BOT_TOKEN"]
 GOOGLE_CREDS   = os.environ["GOOGLE_CREDENTIALS"]
 WORKFLOW_MODE  = os.environ.get("WORKFLOW_MODE", "test").strip().lower()
-QUARTER        = os.environ.get("QUARTER", "Q3").strip().upper()
+QUARTER        = os.environ.get("QUARTER", "Q4").strip().upper()
 SEND_TO = os.environ.get("SEND_TO", "U07628FGAN9").strip()
 if SEND_TO == "CHANNEL":
     SLACK_CHANNEL = os.environ.get("SLACK_CHANNEL_ID", "U07628FGAN9")
@@ -71,6 +71,9 @@ IPRO_IDS = {
     "LATAM Field Priorities":                         ["U09D6CBDXGS"],
     "SMB & NextGen Platform Field Priorities Global OUs": ["U08VC29F8CW", "U0B4EN9J3RT", "U09B8UK5E8M"],
     "Public Sector Field Priorities Global OU":       ["U090BG92P39", "U08SY1KDNPQ", "U08PTCS2ARZ"],
+    # Q3 incremental POs (added Dec 2026) — same iPro POCs as their parent buckets
+    "Q3 Core Cloud Search":                           ["U08PVDE05K2"],
+    "Q3 AMER Field (AMER REG only)":                  ["U0B86B1QN2K"],
 }
 
 def ipro_mentions(bucket):
@@ -79,11 +82,29 @@ def ipro_mentions(bucket):
         return " / ".join(f"<@{uid}>" for uid in ids)
     return f"*{bucket} iPro POC*"
 
+# Each lock has its own section of columns in the sheet (June / September / December).
+#   base       = column of Q1 in that section (0-indexed). Layout from base:
+#                Q1-Q5, NEW ATB, blank, ATB#1-#6, TOTAL REVISED, CHECK
+#   atb_issue  = the ATB issue number iPro is filing for this lock
+#   prev_issue = the ATB issue unchanged quarters are compared against
 QUARTER_CONFIG = {
-    "Q2": {"lock_date": "June 19, 2026",      "atb_deadline": "June 23, 2026",      "locked_q_num": 2},
-    "Q3": {"lock_date": "September 18, 2026", "atb_deadline": "September 22, 2026", "locked_q_num": 3},
-    "Q4": {"lock_date": "December 11, 2026",  "atb_deadline": "December 15, 2026",  "locked_q_num": 4},
+    "Q2": {"lock_date": "June 19, 2026",      "atb_deadline": "June 23, 2026",      "locked_q_num": 2,
+           "base": 7,  "atb_issue": 3, "prev_issue": 2},
+    "Q3": {"lock_date": "September 18, 2026", "atb_deadline": "September 22, 2026", "locked_q_num": 3,
+           "base": 23, "atb_issue": 4, "prev_issue": 2},
+    "Q4": {"lock_date": "December 11, 2026",  "atb_deadline": "December 15, 2026",  "locked_q_num": 4,
+           "base": 40, "atb_issue": 6, "prev_issue": 5},
 }
+
+def cols(config):
+    b = config["base"]
+    return {
+        "q":         {q: b + q - 1 for q in range(1, 6)},
+        "total_atb": b + 5,
+        "atb":       {n: b + 6 + n for n in range(1, 7)},
+        "total_rev": b + 13,
+        "check":     b + 14,
+    }
 
 Q_LABELS = {1: "Q1 FY27", 2: "Q2 FY27", 3: "Q3 FY27", 4: "Q4 FY27", 5: "Q1 FY28 PRELIM"}
 Q_EMOJIS = {1: ":1-blue:", 2: ":2-blue-9096:", 3: ":3-blue:", 4: ":4-blue:", 5: ":5-blue:"}
@@ -94,17 +115,6 @@ Q_DATES  = {
     4: ("11/1/2026", "1/31/2027"),
     5: ("2/1/2027",  "4/30/2027"),
 }
-Q_COL = {1: 22, 2: 23, 3: 24, 4: 25, 5: 26}  # W, X, Y, Z, AA (0-indexed)
-
-COL_TOTAL_ATB = 27   # AB
-COL_ATB1      = 29   # AD
-COL_ATB2      = 30   # AE
-COL_ATB3      = 31   # AF
-COL_ATB4      = 32   # AG
-COL_ATB5      = 33   # AH — Cloud Priorities & Global Campaigns only
-COL_TOTAL_REV = 34   # AI
-
-ATB5_BUCKETS = {"Cloud Priorities", "Global Campaigns", "Cloud Priorities & Global Campaigns"}
 
 # ── Google Sheets ─────────────────────────────────────────────────────────────
 
@@ -118,7 +128,7 @@ def get_sheets_service():
 def read_sheet(service):
     result = service.spreadsheets().values().get(
         spreadsheetId=SPREADSHEET_ID,
-        range=f"'{SHEET_TAB}'!A1:AJ20"
+        range=f"'{SHEET_TAB}'!A1:BE20"
     ).execute()
     return result.get("values", [])
 
@@ -167,7 +177,7 @@ def divider():
 
 # ── Quarter section builder ───────────────────────────────────────────────────
 
-def quarter_line(q_num, amount, locked_q_num):
+def quarter_line(q_num, amount, locked_q_num, prev_issue):
     emoji        = Q_EMOJIS[q_num]
     label        = Q_LABELS[q_num]
     d_start, d_end = Q_DATES[q_num]
@@ -186,11 +196,11 @@ def quarter_line(q_num, amount, locked_q_num):
         amt_type = "Final Amount"
         extra    = ""
     elif q_num < locked_q_num:
-        note     = "(No change from ATB issue 2)"
+        note     = f"(No change from ATB issue {prev_issue})"
         amt_type = "Final Amount"
         extra    = ""
     else:
-        note     = "(No change from ATB issue 2)"
+        note     = f"(No change from ATB issue {prev_issue})"
         amt_type = "Initial Amount"
         extra    = ""
 
@@ -210,14 +220,11 @@ def build_channel_blocks(row, config):
     ipro     = safe(row, 4)
     tz       = timezone_for(sf_owner)
 
-    q_amounts = {q: safe(row, Q_COL[q]) for q in range(1, 6)}
-    total_atb = safe(row, COL_TOTAL_ATB)
-    atb1      = safe(row, COL_ATB1)
-    atb2      = safe(row, COL_ATB2)
-    atb3      = safe(row, COL_ATB3)
-    atb4      = safe(row, COL_ATB4)
-    atb5      = safe(row, COL_ATB5)
-    total_rev = safe(row, COL_TOTAL_REV)
+    c         = cols(config)
+    q_amounts = {q: safe(row, c["q"][q]) for q in range(1, 6)}
+    total_atb = safe(row, c["total_atb"])
+    atbs      = {n: safe(row, c["atb"][n]) for n in range(1, 7)}
+    total_rev = safe(row, c["total_rev"])
 
     blocks = [
         divider(),
@@ -239,19 +246,20 @@ def build_channel_blocks(row, config):
 
     # Each quarter in its own block to avoid Slack's 3000-char block limit
     for q in range(1, 6):
-        blocks.append(section(quarter_line(q, q_amounts[q], locked_q)))
+        blocks.append(section(quarter_line(q, q_amounts[q], locked_q, config["prev_issue"])))
 
+    # Change summary: issues 1-4 always, this lock's issue always, any other issue only if non-zero
     H = "＃"  # Unicode fullwidth # — prevents Slack parsing as a channel link
-    atb4_line = f"\nATB Issue {H}4: {fmt_atb(atb4)}"
-    atb5_line = f"\nATB Issue {H}5: {fmt_atb(atb5)}" if atb5 and atb5 != "0" else ""
+    atb_lines = []
+    for n in range(1, 7):
+        val = atbs[n]
+        if n <= 4 or n == config["atb_issue"] or (val and val != "0"):
+            label = f"ATB Issue {H}{n} Amount" if n == 1 else f"ATB Issue {H}{n}"
+            atb_lines.append(f"{label}: {fmt_atb(val)}")
     blocks.append(section(
         f"*TOTAL ATB AMOUNT: {fmt_amount(total_atb)}*\n"
         f":channel_summary_alt: *Change Summary to be included in Change Form for PO {po}:*\n\n"
-        f"ATB Issue {H}1 Amount: {fmt_atb(atb1)}\n"
-        f"ATB Issue {H}2: {fmt_atb(atb2)}\n"
-        f"ATB Issue {H}3: {fmt_atb(atb3)}"
-        f"{atb4_line}"
-        f"{atb5_line}\n"
+        + "\n".join(atb_lines) + "\n"
         f"Total Revised Cost: {fmt_amount(total_rev)}\n\n"
         f"Please acknowledge the message here with :eyes: and please do not hesitate to reach out "
         f"to me with any questions. Thanks!\n"
@@ -296,6 +304,13 @@ def main():
     # Data rows start at index 4 (row 5) — filter to rows with a channel name in col B
     data_rows = [r for r in all_rows[4:] if len(r) > 6 and safe(r, 1).startswith("#")]
     print(f"Found {len(data_rows)} channel rows.")
+
+    # Stop if any row's CHECK column (ATB issues add up to NEW ATB) isn't TRUE
+    check_col = cols(config)["check"]
+    bad = [safe(r, 1) for r in data_rows if safe(r, check_col).upper() != "TRUE"]
+    if bad:
+        print(f"CHECK column is not TRUE for: {', '.join(bad)}. Fix the sheet and re-run.")
+        raise SystemExit(1)
 
     client = WebClient(token=SLACK_TOKEN)
 
