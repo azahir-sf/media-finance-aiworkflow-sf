@@ -85,7 +85,7 @@ QUARTER_CONFIG = {
            "base": 7,  "prev_issue": 2, "prev_base": None},
     "Q3": {"lock_date": "September 18, 2026", "atb_deadline": "September 22, 2026", "locked_q_num": 3,
            "base": 23, "prev_issue": 2, "prev_base": 7},
-    "Q4": {"lock_date": "December 11, 2026",  "atb_deadline": "December 15, 2026",  "locked_q_num": 4,
+    "Q4": {"lock_date": "December 11, 2026",  "atb_deadline": "December 14, 2026",  "locked_q_num": 4,
            "base": 40, "prev_issue": 2, "prev_base": 23},
 }
 

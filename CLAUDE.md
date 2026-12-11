@@ -48,7 +48,7 @@ workflows/
 - Posts intro message to MF channel, then per-channel drafts in a thread
 - Each draft shows 5-quarter amounts, ATB change summary, CC line with iPro POC tags
 - **Trigger:** On demand (quarterly — Q2, Q3, Q4)
-- **Quarter config:** Q2 (19 Jun / 23 Jun), Q3 (18 Sep / 22 Sep), Q4 (11 Dec / 15 Dec)
+- **Quarter config:** Q2 (19 Jun / 23 Jun), Q3 (18 Sep / 22 Sep), Q4 (11 Dec / 14 Dec)
 - **Column mapping:** each lock has its own column section in the sheet (June / September / December). `QUARTER_CONFIG` holds `base` (Q1 column of that section: Q2=7, Q3=23, Q4=40), `prev_issue` (shown as "No change from ATB issue N" — kept at 2, same wording as Q3). Layout from base: Q1-Q5, NEW ATB, blank, ATB#1-#6, TOTAL REVISED, CHECK.
   - Change summary shows ATB #1-#4 always, #5 and #6 only if non-zero (Q4 change sits in #5 for most rows, #6 for Cloud Priorities)
   - Script stops if any row's CHECK column isn't TRUE
