@@ -85,15 +85,14 @@ def ipro_mentions(bucket):
 # Each lock has its own section of columns in the sheet (June / September / December).
 #   base       = column of Q1 in that section (0-indexed). Layout from base:
 #                Q1-Q5, NEW ATB, blank, ATB#1-#6, TOTAL REVISED, CHECK
-#   atb_issue  = the ATB issue number iPro is filing for this lock
-#   prev_issue = the ATB issue unchanged quarters are compared against
+#   prev_issue = the ATB issue unchanged quarters are compared against (kept as Q3 wording)
 QUARTER_CONFIG = {
     "Q2": {"lock_date": "June 19, 2026",      "atb_deadline": "June 23, 2026",      "locked_q_num": 2,
-           "base": 7,  "atb_issue": 3, "prev_issue": 2},
+           "base": 7,  "prev_issue": 2},
     "Q3": {"lock_date": "September 18, 2026", "atb_deadline": "September 22, 2026", "locked_q_num": 3,
-           "base": 23, "atb_issue": 4, "prev_issue": 2},
+           "base": 23, "prev_issue": 2},
     "Q4": {"lock_date": "December 11, 2026",  "atb_deadline": "December 15, 2026",  "locked_q_num": 4,
-           "base": 40, "atb_issue": 6, "prev_issue": 5},
+           "base": 40, "prev_issue": 2},
 }
 
 def cols(config):
@@ -248,12 +247,12 @@ def build_channel_blocks(row, config):
     for q in range(1, 6):
         blocks.append(section(quarter_line(q, q_amounts[q], locked_q, config["prev_issue"])))
 
-    # Change summary: issues 1-4 always, this lock's issue always, any other issue only if non-zero
+    # Change summary: issues 1-4 always, 5 and 6 only if non-zero
     H = "＃"  # Unicode fullwidth # — prevents Slack parsing as a channel link
     atb_lines = []
     for n in range(1, 7):
         val = atbs[n]
-        if n <= 4 or n == config["atb_issue"] or (val and val != "0"):
+        if n <= 4 or (val and val != "0"):
             label = f"ATB Issue {H}{n} Amount" if n == 1 else f"ATB Issue {H}{n}"
             atb_lines.append(f"{label}: {fmt_atb(val)}")
     blocks.append(section(
