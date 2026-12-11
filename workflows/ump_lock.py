@@ -58,29 +58,21 @@ SLACK_IDS = {
 
 GMT_OWNERS = {"Asin Zahir", "Arslan Farooq"}
 
-# iPro POC Slack IDs by bucket
-IPRO_IDS = {
-    "Core Cloud Search":                              ["U08PVDE05K2"],
-    "Cloud Priorities":                               ["U08RWMNDNRH"],
-    "Global Campaigns":                               ["U08RWMNDNRH"],
-    "Cloud Priorities & Global Campaigns":            ["U08RWMNDNRH"],
-    "AMER Field Priorities":                          ["U0B86B1QN2K"],
-    "EMEA Field Priorities (UKI & CENTRAL)":         ["U090BG92P39", "U08SY1KDNPQ", "U08PTCS2ARZ"],
-    "EMEA Field Priorities (FRANCE & NORTH & SOUTH)":["U090BG92P39", "U08SY1KDNPQ", "U08PTCS2ARZ"],
-    "APAC Field Priorities":                          ["U09GQCW89TP"],
-    "LATAM Field Priorities":                         ["U09D6CBDXGS"],
-    "SMB & NextGen Platform Field Priorities Global OUs": ["U08VC29F8CW", "U0B4EN9J3RT", "U09B8UK5E8M"],
-    "Public Sector Field Priorities Global OU":       ["U090BG92P39", "U08SY1KDNPQ", "U08PTCS2ARZ"],
-    # Q3 incremental POs (added Dec 2026) — same iPro POCs as their parent buckets
-    "Q3 Core Cloud Search":                           ["U08PVDE05K2"],
-    "Q3 AMER Field (AMER REG only)":                  ["U0B86B1QN2K"],
-}
+# iPro POC Slack IDs by bucket — read from the POC table in the sheet (below the channel rows):
+# col B = bucket, col C = names, col D = Slack IDs separated by "/". Filled in main().
+IPRO_IDS = {}
+
+def norm(text):
+    return " ".join(text.split()).upper()
+
+def load_ipro_ids(all_rows):
+    for r in all_rows:
+        bucket, ids = safe(r, 1), safe(r, 3)
+        if bucket and not bucket.startswith("#") and ids.startswith("U"):
+            IPRO_IDS[norm(bucket)] = [i.strip() for i in ids.split("/") if i.strip()]
 
 def ipro_mentions(bucket):
-    ids = IPRO_IDS.get(bucket, [])
-    if ids:
-        return " / ".join(f"<@{uid}>" for uid in ids)
-    return f"*{bucket} iPro POC*"
+    return " / ".join(f"<@{uid}>" for uid in IPRO_IDS[norm(bucket)])
 
 # Each lock has its own section of columns in the sheet (June / September / December).
 #   base       = column of Q1 in that section (0-indexed). Layout from base:
@@ -127,7 +119,7 @@ def get_sheets_service():
 def read_sheet(service):
     result = service.spreadsheets().values().get(
         spreadsheetId=SPREADSHEET_ID,
-        range=f"'{SHEET_TAB}'!A1:BE20"
+        range=f"'{SHEET_TAB}'!A1:BE40"
     ).execute()
     return result.get("values", [])
 
@@ -310,6 +302,15 @@ def main():
     if bad:
         print(f"CHECK column is not TRUE for: {', '.join(bad)}. Fix the sheet and re-run.")
         raise SystemExit(1)
+
+    # Stop if any bucket has no iPro POC in the sheet's POC table
+    load_ipro_ids(all_rows)
+    missing = sorted({safe(r, 5) for r in data_rows if norm(safe(r, 5)) not in IPRO_IDS})
+    if missing:
+        print(f"No iPro POC Slack IDs in the POC table for: {', '.join(missing)}. Fix the sheet and re-run.")
+        raise SystemExit(1)
+    for b, ids in IPRO_IDS.items():
+        print(f"  POC {b}: {len(ids)} tag(s)")
 
     client = WebClient(token=SLACK_TOKEN)
 

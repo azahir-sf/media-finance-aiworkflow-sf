@@ -52,8 +52,9 @@ workflows/
 - **Column mapping:** each lock has its own column section in the sheet (June / September / December). `QUARTER_CONFIG` holds `base` (Q1 column of that section: Q2=7, Q3=23, Q4=40), `prev_issue` (shown as "No change from ATB issue N" — kept at 2, same wording as Q3). Layout from base: Q1-Q5, NEW ATB, blank, ATB#1-#6, TOTAL REVISED, CHECK.
   - Change summary shows ATB #1-#4 always, #5 and #6 only if non-zero (Q4 change sits in #5 for most rows, #6 for Cloud Priorities)
   - Script stops if any row's CHECK column isn't TRUE
-- **Sheet read range:** `A1:BE20`
-- Q3 incremental POs (`Q3 Core Cloud Search` P132971, `Q3 AMER Field (AMER REG only)` P132052) added Dec 2026 — mapped in `IPRO_IDS` to their parent buckets' iPro POCs
+- **Sheet read range:** `A1:BE40` (includes the iPro POC table below the channel rows)
+- **iPro POC tags are read from the sheet's POC table** (col B bucket, col D Slack IDs split by "/"), not hardcoded. Bucket match ignores case/line breaks. Script stops if a bucket has no POC row.
+- Q3 incremental POs P132971 (Core Cloud Search) and P132052 (AMER Field Priorities) added Dec 2026 — same bucket names as parent rows
 - **Bucket name in sheet:** `"Cloud Priorities & Global Campaigns"` (combined — not separate). This key must exist in `IPRO_IDS` and `ATB5_BUCKETS`.
 
 ### 3. iProspect Finance Sync Reminder (`ipro_sync_reminder.py`)
@@ -147,6 +148,8 @@ Used by `atb_builder.py` (`MF_OWNER_FY28`).
 ---
 
 ## iPro POC Slack IDs (UMP Lock CC line)
+
+> Source of truth is now the POC table in the UMP Lock sheet — the table below is reference only.
 
 | Bucket | Slack ID(s) |
 |--------|-------------|
