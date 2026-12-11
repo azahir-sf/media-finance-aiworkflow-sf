@@ -231,7 +231,7 @@ def build_channel_blocks(row, config):
 
     blocks = [
         divider(),
-        section(f"*{channel}* — _{bucket}_ — {po}"),
+        section(f"*{channel}* | _{bucket}_ | {po}"),
         section(
             f":announce-2711:: <!here>\n\n"
             f":lock: The {QUARTER} FY27 *{bucket}* Strategy UMP is officially locked as of 5PM {tz} "
@@ -250,8 +250,8 @@ def build_channel_blocks(row, config):
     # No-change POs: heading + banner only, no breakdown
     if no_change:
         return blocks[:2] + [section(
-            f":large_green_circle: *NO CHANGE / UPDATE TO {po} FOR {QUARTER} FY27* — all amounts below "
-            f"are the same as the previous lock."
+            f":large_green_circle: *NO CHANGE / UPDATE TO {po} FOR {QUARTER} FY27*. All amounts are "
+            f"the same as the previous lock."
         )]
 
     # Each quarter in its own block to avoid Slack's 3000-char block limit
@@ -284,18 +284,22 @@ def build_intro_blocks(config, num_channels):
     today      = date.today().strftime("%A, %d %B %Y")
     lock_date  = config["lock_date"]
     atb_date   = config["atb_deadline"]
-    mode_label = "🧪 _TEST RUN — this message is a test and was not sent to the team channel_\n" if WORKFLOW_MODE == "test" else ""
+    mode_label = "🧪 _TEST RUN: this message is a test and was not sent to the team channel_\n" if WORKFLOW_MODE == "test" else ""
 
     return [
         section(
-            f":lock: *UMP Lock Announcement — {QUARTER} FY27 — {today}*\n{mode_label}"
+            f":lock: *UMP Lock Announcement | {QUARTER} FY27 | {today}*\n{mode_label}"
             f"<!here> Hi team! Please see below for the {QUARTER} UMP lock messages "
             f"({num_channels} POs). We will publish in our respective channels on "
             f"*{lock_date}* at 5pm local time.\n\n"
             f"Please remember to fill out the ATB for all Qs except *{QUARTER}* and include in your "
             f"publish message. ATB/Change form due by *{atb_date}*. "
-            f"Please let me/Andrea know if any questions!\n\n"
-            f"*:warning: Everyone please review the numbers in your drafts below before publishing to your channels.*"
+            f"Please let me/Andrea know if any questions!"
+        ),
+        section(
+            f":rotating_light: *ACTION REQUIRED: REVIEW YOUR NUMBERS BEFORE PUBLISHING* :rotating_light:\n"
+            f"*Every MF owner must check each figure in their drafts below against the UMP before "
+            f"posting to the iProspect channels. Do not publish until you have done this.*"
         ),
     ]
 
@@ -340,7 +344,7 @@ def main():
         intro_blocks = build_intro_blocks(config, len(data_rows))
         resp = client.chat_postMessage(
             channel=SLACK_CHANNEL,
-            text=f"UMP Lock Announcement — {QUARTER} FY27",
+            text=f"UMP Lock Announcement | {QUARTER} FY27",
             blocks=intro_blocks,
         )
         thread_ts = resp["ts"]
