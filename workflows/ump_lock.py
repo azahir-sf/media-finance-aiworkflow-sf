@@ -78,13 +78,14 @@ def ipro_mentions(bucket):
 #   base       = column of Q1 in that section (0-indexed). Layout from base:
 #                Q1-Q5, NEW ATB, blank, ATB#1-#6, TOTAL REVISED, CHECK
 #   prev_issue = the ATB issue unchanged quarters are compared against (kept as Q3 wording)
+#   prev_base  = Q1 column of the previous lock's section — used to spot POs with no change this lock
 QUARTER_CONFIG = {
     "Q2": {"lock_date": "June 19, 2026",      "atb_deadline": "June 23, 2026",      "locked_q_num": 2,
-           "base": 7,  "prev_issue": 2},
+           "base": 7,  "prev_issue": 2, "prev_base": None},
     "Q3": {"lock_date": "September 18, 2026", "atb_deadline": "September 22, 2026", "locked_q_num": 3,
-           "base": 23, "prev_issue": 2},
+           "base": 23, "prev_issue": 2, "prev_base": 7},
     "Q4": {"lock_date": "December 11, 2026",  "atb_deadline": "December 15, 2026",  "locked_q_num": 4,
-           "base": 40, "prev_issue": 2},
+           "base": 40, "prev_issue": 2, "prev_base": 23},
 }
 
 def cols(config):
@@ -96,6 +97,15 @@ def cols(config):
         "total_rev": b + 13,
         "check":     b + 14,
     }
+
+def is_no_change(row, config):
+    """True when Q1-Q5 and NEW ATB match the previous lock's section exactly (and that section is filled in)."""
+    pb = config.get("prev_base")
+    if pb is None:
+        return False
+    prev = [safe(row, pb + i) for i in range(6)]
+    curr = [safe(row, config["base"] + i) for i in range(6)]
+    return all(prev) and prev == curr
 
 Q_LABELS = {1: "Q1 FY27", 2: "Q2 FY27", 3: "Q3 FY27", 4: "Q4 FY27", 5: "Q1 FY28 PRELIM"}
 Q_EMOJIS = {1: ":1-blue:", 2: ":2-blue-9096:", 3: ":3-blue:", 4: ":4-blue:", 5: ":5-blue:"}
@@ -168,7 +178,7 @@ def divider():
 
 # ── Quarter section builder ───────────────────────────────────────────────────
 
-def quarter_line(q_num, amount, locked_q_num, prev_issue):
+def quarter_line(q_num, amount, locked_q_num, prev_issue, no_change=False):
     emoji        = Q_EMOJIS[q_num]
     label        = Q_LABELS[q_num]
     d_start, d_end = Q_DATES[q_num]
@@ -183,7 +193,7 @@ def quarter_line(q_num, amount, locked_q_num, prev_issue):
             "and will inform iPro on the changes."
         )
     elif q_num == locked_q_num:
-        note     = "(to be updated by iPro)"
+        note     = "(No change / update)" if no_change else "(to be updated by iPro)"
         amt_type = "Final Amount"
         extra    = ""
     elif q_num < locked_q_num:
@@ -216,10 +226,11 @@ def build_channel_blocks(row, config):
     total_atb = safe(row, c["total_atb"])
     atbs      = {n: safe(row, c["atb"][n]) for n in range(1, 7)}
     total_rev = safe(row, c["total_rev"])
+    no_change = is_no_change(row, config)
 
     blocks = [
         divider(),
-        section(f"*{channel}* — _{bucket}_"),
+        section(f"*{channel}* — _{bucket}_ — {po}"),
         section(
             f":announce-2711:: <!here>\n\n"
             f":lock: The {QUARTER} FY27 *{bucket}* Strategy UMP is officially locked as of 5PM {tz} "
@@ -235,9 +246,15 @@ def build_channel_blocks(row, config):
         ),
     ]
 
+    if no_change:
+        blocks.insert(2, section(
+            f":large_green_circle: *NO CHANGE / UPDATE TO {po} FOR {QUARTER} FY27* — all amounts below "
+            f"are the same as the previous lock."
+        ))
+
     # Each quarter in its own block to avoid Slack's 3000-char block limit
     for q in range(1, 6):
-        blocks.append(section(quarter_line(q, q_amounts[q], locked_q, config["prev_issue"])))
+        blocks.append(section(quarter_line(q, q_amounts[q], locked_q, config["prev_issue"], no_change)))
 
     # Change summary: issues 1-4 always, 5 and 6 only if non-zero
     H = "＃"  # Unicode fullwidth # — prevents Slack parsing as a channel link
@@ -271,11 +288,12 @@ def build_intro_blocks(config, num_channels):
         section(
             f":lock: *UMP Lock Announcement — {QUARTER} FY27 — {today}*\n{mode_label}"
             f"<!here> Hi team! Please see below for the {QUARTER} UMP lock messages "
-            f"({num_channels} channels). We will publish in our respective channels on "
+            f"({num_channels} POs). We will publish in our respective channels on "
             f"*{lock_date}* at 5pm local time.\n\n"
             f"Please remember to fill out the ATB for all Qs except *{QUARTER}* and include in your "
             f"publish message. ATB/Change form due by *{atb_date}*. "
-            f"Please let me/Andrea know if any questions!"
+            f"Please let me/Andrea know if any questions!\n\n"
+            f"*:warning: Everyone please review the numbers in your drafts below before publishing to your channels.*"
         ),
     ]
 
@@ -329,7 +347,7 @@ def main():
         # Post each channel's draft as a thread reply
         for i, row in enumerate(data_rows):
             channel_name = safe(row, 1)
-            print(f"  [{i+1}/{len(data_rows)}] {channel_name}")
+            print(f"  [{i+1}/{len(data_rows)}] {channel_name}{' (no change)' if is_no_change(row, config) else ''}")
             blocks = build_channel_blocks(row, config)
             client.chat_postMessage(
                 channel=SLACK_CHANNEL,
