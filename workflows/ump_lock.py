@@ -30,6 +30,7 @@ else:
 APPROVED_CHANNELS = {
     "C0721HF08ES",  # #media-finance-team-channel (internal)
     "C0BUK5NBC11",  # sandbox channel (testing only)
+    "C0BPQEHNGUV",  # #mf-testing-ai-workflow (console default test destination)
     "D0BPD5H8N8H",  # Asin Zahir DM — Heroku external bot
     "U07628FGAN9",  # Asin Zahir — GitHub Actions internal bot
     "U06D4UX21U7",  # Rachel La
