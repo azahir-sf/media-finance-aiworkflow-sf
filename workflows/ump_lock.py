@@ -292,8 +292,9 @@ def main():
     service  = get_sheets_service()
     all_rows = read_sheet(service)
 
-    # Data rows start at index 4 (row 5) — filter to rows with a channel name in col B
-    data_rows = [r for r in all_rows[4:] if len(r) > 6 and safe(r, 1).startswith("#")]
+    # Data rows start at index 4 (row 5) — rows with a channel name in col B AND a PO in col G
+    # (the PO check skips the #team-finance-iprospect row, which has no PO)
+    data_rows = [r for r in all_rows[4:] if safe(r, 1).startswith("#") and safe(r, 6)]
     print(f"Found {len(data_rows)} channel rows.")
 
     # Stop if any row's CHECK column (ATB issues add up to NEW ATB) isn't TRUE
