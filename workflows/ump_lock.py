@@ -246,11 +246,12 @@ def build_channel_blocks(row, config):
         ),
     ]
 
+    # No-change POs: heading + banner only, no breakdown
     if no_change:
-        blocks.insert(2, section(
+        return blocks[:2] + [section(
             f":large_green_circle: *NO CHANGE / UPDATE TO {po} FOR {QUARTER} FY27* — all amounts below "
             f"are the same as the previous lock."
-        ))
+        )]
 
     # Each quarter in its own block to avoid Slack's 3000-char block limit
     for q in range(1, 6):
